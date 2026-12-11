@@ -1,6 +1,7 @@
 package app.morphe.patches.pixiv
 
 import app.morphe.patches.pixiv.shared.PixivConstants
+import app.morphe.patches.pixiv.shared.adGateFingerprint
 import app.morphe.patches.pixiv.shared.bannerBinderConstructorFingerprint
 import app.morphe.patches.pixiv.shared.bannerShowFingerprint
 import app.morphe.patches.pixiv.shared.interstitialLoadFingerprint
@@ -17,13 +18,31 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 val pixivAdblockerPatch: BytecodePatch = bytecodePatch(
     name = "Pixiv Adblocker",
     description = "Removes the bottom banner frame on every screen, blocks AppLovin interstitials, " +
-        "suppresses rate-this-app dialogs, and hides sponsored works in feeds and on the illustration detail screen.",
+        "suppresses rate-this-app dialogs, and keeps sponsored works out of feeds and off the " +
+        "illustration detail screen.",
     default = true
 ) {
     compatibleWith(PixivConstants.PIXIV)
     extendWith("extensions/pixiv.mpe")
 
     execute {
+        // Two classes answer "may this account be shown ads" for two different parts of the app:
+        // both read the isPremium flag and negate it, and both are obfuscated single-method twins,
+        // so every match is patched. False is the state Pixiv already ships for premium accounts;
+        // saying no keeps the ad cells out of the list itself, so the grid closes up around them,
+        // where hiding their views left an empty slot in every row they occupied.
+        val adGates = adGateFingerprint.matchAllOrNull().orEmpty()
+        check(adGates.isNotEmpty()) { "Pixiv ad gate not found" }
+        adGates.forEach { match ->
+            match.method.addInstructions(
+                0,
+                """
+                const/4 p0, 0x0
+                return p0
+                """.trimIndent()
+            )
+        }
+
         // The frame is sized from feature_advertisement_ad_frame_overlay_height (50dp) plus 8dp top
         // and bottom margin and keeps its own opaque background, so hiding only the ad views inside
         // it would leave that strip on screen. The binder's class name is obfuscated, so the
