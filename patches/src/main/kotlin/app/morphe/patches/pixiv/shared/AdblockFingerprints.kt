@@ -9,7 +9,6 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val OVERLAY_AD_VIEW = "Ljp/pxv/android/feature/advertisement/view/OverlayAppLovinView;"
-private const val INTERSTITIAL_AD = "Lcom/applovin/mediation/ads/MaxInterstitialAd;"
 
 /** Named types only: a cast, an allocation or a call signature. Fields are invisible to it. */
 private fun Method.referencesType(type: String): Boolean =
@@ -58,16 +57,6 @@ internal val bannerShowFingerprint = fingerprint {
                 (instruction as? NarrowLiteralInstruction)?.narrowLiteral == 0
         }
         hasVisibleConstant && method.callsMethod("Landroid/view/View;", "setVisibility")
-    }
-}
-
-/** The AppLovin interstitial load entry: builds the ad object and calls `loadAd` in one method. */
-internal val interstitialLoadFingerprint = fingerprint {
-    returns("V")
-    custom { method, _ ->
-        method.parameterTypes.size == 1 &&
-            method.referencesType(INTERSTITIAL_AD) &&
-            method.callsMethod(INTERSTITIAL_AD, "loadAd")
     }
 }
 
